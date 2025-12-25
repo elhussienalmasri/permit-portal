@@ -1,0 +1,93 @@
+<script setup>
+import { ref, onMounted } from "vue";
+
+const applications = ref([]);
+const loading = ref(true);
+const toasts = ref([]);
+
+// Show toast function
+const showToast = (message, type = "success") => {
+  const id = Date.now();
+  toasts.value.push({ id, message, type });
+
+  setTimeout(() => {
+    toasts.value = toasts.value.filter((t) => t.id !== id);
+  }, 3000);
+};
+
+const fetchApplications = async () => {
+  try {
+    const res = await $fetch("/api/applications");
+
+    if (res.error) {
+      showToast(res.message, "error");
+      applications.value = [];
+    } else {
+      applications.value = res;
+    }
+  } catch (error) {
+    console.error("Error fetching applications", error);
+    showToast("Failed to load applications", "error");
+  } finally {
+    loading.value = false;
+  }
+};
+
+onMounted(() => {
+  fetchApplications();
+});
+</script>
+
+<template>
+  <div class="min-h-screen relative">
+    <div class="max-w-7xl mx-auto p-4 mt-6">
+      <div v-if="loading" class="text-center text-primary py-10">
+        Loading applications...
+      </div>
+
+      <ApplicationsNotFound v-else-if="applications.length === 0" />
+
+      <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <ApplicationCard
+          v-for="app in applications"
+          :key="app._id"
+          :application="app"
+          :applications="applications"
+          @toast="showToast"
+        />
+      </div>
+    </div>
+
+    <!-- Toasts -->
+    <div class="fixed bottom-4 right-4 flex flex-col gap-2 z-50">
+      <div
+        v-for="toast in toasts"
+        :key="toast.id"
+        :class="[
+          'toast',
+          toast.type === 'success' ? 'toast-success' : 'toast-error',
+        ]"
+      >
+        <div class="alert">
+          <span>{{ toast.message }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.toast {
+  animation: slide-in 0.3s ease;
+}
+@keyframes slide-in {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+</style>
